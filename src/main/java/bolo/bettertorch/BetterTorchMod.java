@@ -1,12 +1,16 @@
 package bolo.bettertorch;
 
 import bolo.bettertorch.model.BetterTorchObject;
+import bolo.bettertorch.model.BetterWallTorchObject;
 import necesse.engine.modLoader.annotations.ModEntry;
 import necesse.engine.registries.ObjectRegistry;
 import necesse.inventory.recipe.Recipes;
 
 @ModEntry
 public class BetterTorchMod {
+
+    private static final String TORCH_ID = "bettertorch";
+    private static final String WALL_TORCH_ID = "wallbettertorch";
 
     private static Config config;
 
@@ -22,12 +26,21 @@ public class BetterTorchMod {
     }
 
     public void init() {
-        System.out.println("Starting Better Torch Mod, Hello World!");
+        float lightHue = config.getLightHue();
+        float lightSat = config.getLightSat();
+        int lightLevel = config.getLightLevel();
         ObjectRegistry.registerObject(
-                "bettertorch",
-                new BetterTorchObject(config.getLightHue(), config.getLightSat(), config.getLightLevel()),
+                TORCH_ID,
+                new BetterTorchObject(lightHue, lightSat, lightLevel)
+                        .setWallPlaceObjectStringID(WALL_TORCH_ID),
                 config.getRecipeBrokerValue(),
                 true);
+        ObjectRegistry.registerObject(
+                WALL_TORCH_ID,
+                new BetterWallTorchObject(lightHue, lightSat, lightLevel)
+                        .setItemDroppedStringID(TORCH_ID),
+                0F,
+                false);
     }
 
     public void postInit() {

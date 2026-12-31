@@ -3,6 +3,7 @@ exampletile=A Better Torch
 
 [object]
 bettertorch=Better Torch
+wallbettertorch=Better Torch
 
 [itemtooltip]
-bettertorchplacetip=Better Torch
+bettertorchplacetip=Lights your way when held. Can be placed on the ground or on walls.
