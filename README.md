@@ -1,4 +1,4 @@
-A stronger torch for Necesse that can be carried in hand or placed on the ground or on walls.
+A stronger torch for Necesse.
 
 Check out the [Steam workshop page for the mod.](https://steamcommunity.com/sharedfiles/filedetails/?id=3311404008)
 

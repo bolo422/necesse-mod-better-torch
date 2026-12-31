@@ -9,7 +9,6 @@ import necesse.level.maps.light.LightManager;
 
 public class BetterTorchItem extends TorchObjectItem {
 
-    // Vanilla uses 100 for a held torch and 150 for a placed torch.
     private static final float HELD_LIGHT_SCALE = (float) LightManager.twoThirdsLight / LightManager.maxLight;
     // Let the light fade to zero within the area the moving light map updates.
     private static final int MAX_HELD_LIGHT = LightManager.particleLightDistance * LightManager.airMod;
