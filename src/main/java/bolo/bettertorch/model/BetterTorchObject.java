@@ -4,6 +4,7 @@ import necesse.engine.localization.Localization;
 import necesse.entity.mobs.PlayerMob;
 import necesse.gfx.gameTooltips.ListGameTooltips;
 import necesse.inventory.InventoryItem;
+import necesse.inventory.item.Item;
 import necesse.inventory.item.toolItem.ToolType;
 import necesse.level.gameObject.TorchObject;
 
@@ -15,6 +16,11 @@ public class BetterTorchObject extends TorchObject {
         super("bettertorch", ToolType.ALL, new Color(200, 200, 0), lightHue, lightSat);
         this.lightLevel = lightLevel;
         System.out.println("Better Torch Object created with lightHue {" + lightHue + "}, lightSat {" + lightSat + "}, lightLevel {" + lightLevel + "}");
+    }
+
+    @Override
+    public Item generateNewObjectItem() {
+        return new BetterTorchItem(this);
     }
 
     @Override

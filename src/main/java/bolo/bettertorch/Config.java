@@ -5,20 +5,27 @@ import necesse.engine.registries.RecipeTechRegistry;
 import necesse.inventory.recipe.Ingredient;
 import necesse.inventory.recipe.Recipe;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.util.Objects;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 
 public class Config {
 
-    private Float lightHue = 1F;
-    private Float lightSat = 0F;
-    private Integer lightLevel = 300;
-    private String recipeDifficulty;
+    private static final float DEFAULT_LIGHT_HUE = 50F;
+    private static final float DEFAULT_LIGHT_SATURATION = 0.12F;
+    private static final int DEFAULT_LIGHT_LEVEL = 285;
+
+    private Float lightHue = DEFAULT_LIGHT_HUE;
+    private Float lightSat = DEFAULT_LIGHT_SATURATION;
+    private Integer lightLevel = DEFAULT_LIGHT_LEVEL;
+    private String recipeDifficulty = "MEDIUM";
 
     public Config() {
-        this(1F, 0F, 300, "MEDIUM");
+        this(DEFAULT_LIGHT_HUE, DEFAULT_LIGHT_SATURATION, DEFAULT_LIGHT_LEVEL, "MEDIUM");
     }
 
     public Config(Float lightHue, Float lightSat, Integer lightLevel, String recipeDifficulty) {
@@ -30,56 +37,75 @@ public class Config {
 
     public Config(String configFileName) {
         System.out.println("Loading config for Better Torch Mod...");
-        String filename = GlobalData.rootPath() + "/settings/bettertorch/" + configFileName;
+        Path file = Path.of(GlobalData.cfgPath(), "bettertorch", configFileName);
+        Path legacyFile = Path.of(GlobalData.rootPath(), "settings", "bettertorch", configFileName);
         try {
-            File file = new File(filename);
-            if (!file.exists()) createNewFile(file);
-
-            InputStreamReader isr = new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8);
-            BufferedReader br = new BufferedReader(isr);
-            loadConfig(br);
-            br.close();
-
+            if (Files.notExists(file)) {
+                if (Files.isRegularFile(legacyFile)) {
+                    file = legacyFile;
+                } else {
+                    createNewFile(file);
+                }
+            }
+            try (BufferedReader reader = Files.newBufferedReader(file)) {
+                loadConfig(reader);
+            }
         } catch (IOException ex) {
-            ex.printStackTrace();
+            System.err.println("Better Torch could not read " + file + ": " + ex.getMessage());
         }
     }
 
-    private void loadConfig(BufferedReader br) throws IOException {
+    private void loadConfig(BufferedReader reader) throws IOException {
         String line;
-        while ((line = br.readLine()) != null) {
-            if (line.length() != 0 && !line.startsWith("#")) {
-                String[] temp = line.split("=");
-                if (Objects.equals(temp[0], "lightHue")) this.setLightHue(Float.parseFloat(temp[1]));
-                if (Objects.equals(temp[0], "lightSat")) this.setLightSat(Float.parseFloat(temp[1]));
-                if (Objects.equals(temp[0], "lightLevel")) this.setLightLevel(Integer.parseInt(temp[1]));
-                if (Objects.equals(temp[0], "recipeDifficulty")) this.setRecipeDifficulty(temp[1]);
+        while ((line = reader.readLine()) != null) {
+            line = line.strip();
+            if (line.isEmpty() || line.startsWith("#")) {
+                continue;
+            }
+            String[] setting = line.split("=", 2);
+            if (setting.length != 2) {
+                continue;
+            }
+            String key = setting[0].strip();
+            String value = setting[1].strip();
+            try {
+                switch (key) {
+                    case "lightHue" -> lightHue = parseFiniteFloat(value);
+                    case "lightSat" -> lightSat = parseFiniteFloat(value);
+                    case "lightLevel" -> lightLevel = Integer.parseInt(value);
+                    case "recipeDifficulty" -> setRecipeDifficulty(value);
+                }
+            } catch (NumberFormatException ex) {
+                System.err.println("Better Torch ignored invalid " + key + " value: " + value);
             }
         }
     }
 
-    private void createNewFile(File file) throws IOException {
-        if (!file.getParentFile().mkdirs() && !file.createNewFile()) {
-            throw new IOException("Error creating file: " + file.toPath());
+    private static float parseFiniteFloat(String value) {
+        float number = Float.parseFloat(value);
+        if (!Float.isFinite(number)) {
+            throw new NumberFormatException("Expected a finite number");
         }
+        return number;
+    }
 
-        try (Writer writer = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(file.toPath()), StandardCharsets.UTF_8))) {
-            writer.write("# lines starting with # are comments and will be ignored");
-            writer.write("\n#");
-            writer.write("\n# default lightLevel is 300, which is 2x the vanilla torch light level");
-            writer.write("\nlightLevel=300");
-            writer.write("\n#");
-            writer.write("\n# hue and saturation are kinda weird values, you can mess with them to get different colors, default is a white light");
-            writer.write("\n# default lightHue is 1.0");
-            writer.write("\nlightHue=1.0");
-            writer.write("\n# default lightSat is 0.0");
-            writer.write("\nlightSat=0.0");
-            writer.write("\n#");
-            writer.write("\n# recipeDifficulty can be EASY, MEDIUM, or HARD");
-            writer.write("\n# EASY is 2 torches for 1 better torch");
-            writer.write("\n# MEDIUM is 4 torches for 1 better torch");
-            writer.write("\n# HARD is 4 torches and 4 any stone for 1 better torch (be aware, on uncrafting the stone is lost in this case)");
-            writer.write("\nrecipeDifficulty=MEDIUM");
+    private static void createNewFile(Path file) throws IOException {
+        Files.createDirectories(file.getParent());
+        try {
+            Files.writeString(file, """
+                    # The standard torch has light level 150.
+                    lightLevel=%s
+                    # The default uses the standard torch's warm hue with a softer tint.
+                    lightHue=%s
+                    lightSat=%s
+                    # EASY: 2 torches by hand.
+                    # MEDIUM: 4 torches at a workstation.
+                    # HARD: 4 torches and 4 of any stone at a workstation. Uncrafting returns only the torches.
+                    recipeDifficulty=MEDIUM
+                    """.formatted(DEFAULT_LIGHT_LEVEL, DEFAULT_LIGHT_HUE, DEFAULT_LIGHT_SATURATION),
+                    StandardOpenOption.CREATE_NEW);
+        } catch (FileAlreadyExistsException ignored) {
+            // Another instance created the file first.
         }
     }
 
@@ -87,24 +113,12 @@ public class Config {
         return this.lightHue;
     }
 
-    private void setLightHue(float lightHue) {
-        this.lightHue = lightHue;
-    }
-
     public Float getLightSat() {
         return this.lightSat;
     }
 
-    private void setLightSat(float lightSat) {
-        this.lightSat = lightSat;
-    }
-
     public Integer getLightLevel() {
         return this.lightLevel;
-    }
-
-    private void setLightLevel(int lightLevel) {
-        this.lightLevel = lightLevel;
     }
 
     public String getRecipeDifficulty() {
@@ -112,7 +126,11 @@ public class Config {
     }
 
     private void setRecipeDifficulty(String recipeDifficulty) {
-        this.recipeDifficulty = recipeDifficulty;
+        String difficulty = recipeDifficulty == null ? "" : recipeDifficulty.strip().toUpperCase(Locale.ROOT);
+        this.recipeDifficulty = switch (difficulty) {
+            case "EASY", "HARD" -> difficulty;
+            default -> "MEDIUM";
+        };
     }
 
     public Recipe getCraftingRecipe() {
